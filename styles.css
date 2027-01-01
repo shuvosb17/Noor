@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+/* Fonts are bundled locally in fonts.css for offline use. */
 *{box-sizing:border-box}
 html{background:#dde8e4}
 body{margin:auto;max-width:470px;background:#f6f8f5;color:#193d36;font:16px/1.5 'Hind Siliguri',sans-serif;min-height:100vh;overflow-wrap:anywhere}
@@ -273,3 +273,8 @@ body[data-current="4"] nav .prayers button:nth-child(5){color:#c46a00}
 }
 .string span{position:absolute;top:var(--y);left:var(--x);width:10%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 34% 24%,#ffdb70,#ff9814 48%,#e16c19 78%);box-shadow:0 3px 4px #79360020}
 .text{white-space:pre-wrap}
+#appVersion{font-size:12px;opacity:.72;font-weight:500}
+.backupCard{margin-top:16px}
+.backupCard small{display:block;margin:8px 0 12px}
+.backupActions{display:flex;gap:8px;flex-wrap:wrap}
+.backupActions button{flex:1}

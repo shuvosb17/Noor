@@ -9,25 +9,35 @@ function now(){
 }
 const key=(back=0)=>new Date(+now()-back*86400000).toISOString().slice(0,10)
 let day=key(),page=0,id=0
-const samples={days:{},items:[
- {name:'Durood',ar:'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ',pron:'Allahumma salli ala Muhammad',meaning:'O Allah, send blessings upon Muhammad.',goal:1000,time:2,tags:'Durood, Dua'},
- {name:'Tasbih',ar:'سُبْحَانَ اللَّهِ',pron:'SubhanAllah',meaning:'Glory be to Allah.',goal:33,time:4,tags:'Dhikr, Praise'},
- {name:'Istighfar',ar:'أَسْتَغْفِرُ اللَّهَ',pron:'Astaghfirullah',meaning:'I seek forgiveness from Allah.',goal:100,time:0,tags:'Forgiveness, Dhikr'}]}
-const db=JSON.parse(localStorage.getItem('noor1')||'null')||samples
+const samples=NoorData.samples
+let db=NoorData.seedDatabase()
 const oldSamples=[
  ['দরুদ','আল্লাহুম্মা সাল্লি আলা মুহাম্মাদ','হে আল্লাহ, মুহাম্মদের ওপর রহমত বর্ষণ করুন।','দরুদ, দোয়া'],
  ['তাসবিহ','সুবহানাল্লাহ','আল্লাহ পবিত্র।','জিকির, প্রশংসা'],
  ['ইস্তিগফার','আস্তাগফিরুল্লাহ','আমি আল্লাহর কাছে ক্ষমা চাই।','ক্ষমা, জিকির']
 ]
-oldSamples.forEach((values,i)=>{
- const item=db.items[i],keys=['name','pron','meaning','tags']
- if(item?.ar===samples.items[i].ar && keys.every((k,j)=>item[k]===values[j])){
-   keys.forEach(k=>item[k]=samples.items[i][k])
- }
-})
+function migrateOldSamples(){
+ oldSamples.forEach((values,i)=>{
+  const item=db.items[i],keys=['name','pron','meaning','tags']
+  if(item?.ar===samples.items[i].ar && keys.every((k,j)=>item[k]===values[j])){
+    keys.forEach(k=>item[k]=samples.items[i][k])
+  }
+ })
+}
 const record=(d=day)=>db.days[d]??={p:[],logs:{}}
 const sum=(i,d)=> (record(d).logs[i]||[]).reduce((a,b)=>a+b,0)
-function save(){localStorage.setItem('noor1',JSON.stringify(db));render()}
+function showProblem(error){
+ const box=$('output')
+ box.hidden=false
+ box.textContent=error?.message||String(error)
+}
+function persist(){return NoorStorage.save(db)}
+function save(){persist().then(render).catch(showProblem)}
+function showVersion(){
+ const version=window.NOOR_VERSION?.name||''
+ const label=$('#appVersion')
+ if(label)label.textContent=version?`v${version}`:''
+}
 function tick(){
  if(day!==key()){day=key();render()}
  const t=now(),s=t.getUTCHours()*3600+t.getUTCMinutes()*60+t.getUTCSeconds()
@@ -83,8 +93,7 @@ function library(){
 }
 function favorite(i){
  db.items[i].favorite=!db.items[i].favorite
- localStorage.setItem('noor1',JSON.stringify(db))
- showLibrary()
+ persist().then(showLibrary).catch(showProblem)
 }
 function showLibrary(){
  document.querySelectorAll('.tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',filters.tab===i))
@@ -191,7 +200,35 @@ function historyView(offset=0,metric=0){
  <article class="breakdown"><div class="row"><b>Amal breakdown</b><small>${goals}/${db.items.length} goals</small></div>
  <small>${num(count)} recitations</small>
  <div class="pieLayout"><div class="amalPie" aria-hidden="true" style="background:${count?`conic-gradient(${slices.map(s=>s.stop).join(',')})`:'var(--track)'}"></div>
- <div>${slices.map(({x,n,color})=>`<div class="pieKey" style="--slice:${color}"><span>${esc(x.name)}</span><b>${count?num(Math.round(n/count*1000)/10)+'%':'—'}</b><small>${num(n)} / ${num(x.goal)}</small></div>`).join('')}</div></div></article>`
+ <div>${slices.map(({x,n,color})=>`<div class="pieKey" style="--slice:${color}"><span>${esc(x.name)}</span><b>${count?num(Math.round(n/count*1000)/10)+'%':'—'}</b><small>${num(n)} / ${num(x.goal)}</small></div>`).join('')}</div></div></article>
+ <article class="backupCard"><div class="row"><b>Backup</b><small>v${esc(window.NOOR_VERSION?.name||'')}</small></div>
+ <small>Export a JSON file to move records from the browser to the phone, or to keep an extra copy.</small>
+ <div class="backupActions"><button class="active" onclick="exportBackup()">Export backup</button><button onclick="chooseBackup()">Import backup</button></div></article>`
+}
+async function exportBackup(){
+ try{await persist();await NoorStorage.exportBackup(db);toast('Backup ready')}
+ catch(error){showProblem(error)}
+}
+function chooseBackup(){$('#backupFile').click()}
+function toast(message){
+ const box=$('output')
+ box.hidden=false
+ box.textContent=message
+ setTimeout(()=>box.hidden=true,1500)
+}
+async function importBackupFile(file){
+ if(!file)return
+ try{
+  const text=await file.text()
+  const backup=NoorData.validateBackupText(text)
+  if(!confirm('Replace the records on this device with the imported backup?'))return
+  db=await NoorStorage.replaceAll(backup.data)
+  migrateOldSamples()
+  await persist()
+  go(3)
+  toast('Backup imported')
+ }catch(error){showProblem(error)}
+ finally{$('#backupFile').value=''}
 }
 function go(p,i=id){page=p;id=i;render();window.scrollTo(0,0)}
 function render(){
@@ -210,6 +247,19 @@ function render(){
    button.setAttribute('aria-label',button.textContent)
  })
 }
-tick()
-setInterval(tick,1000)
-render()
+async function boot(){
+ showVersion()
+ try{
+  const loaded=await NoorStorage.load()
+  db=loaded.data
+  migrateOldSamples()
+  tick()
+  setInterval(tick,1000)
+  render()
+ }catch(error){
+  main.innerHTML=`<article class="backupCard"><b>Could not open saved records</b><p>${esc(error.message||error)}</p><small>Your existing data was left unchanged. Restore a backup after the problem is fixed.</small></article>`
+  showProblem(error)
+ }
+}
+$('#backupFile').onchange=event=>importBackupFile(event.target.files[0])
+boot()

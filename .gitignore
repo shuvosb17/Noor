@@ -1,0 +1,38 @@
+# Dependencies and generated app builds
+node_modules/
+www/
+dist/
+coverage/
+
+# Android build outputs
+android/.gradle/
+android/app/build/
+android/build/
+android/captures/
+android/local.properties
+android/app/release/
+*.apk
+*.aab
+*.ap_
+
+# Signing material and local secrets
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing/
+.env
+.env.*
+!.env.example
+
+# Personal backups and device data
+backups/
+*.noor-backup.json
+noor-backup-*.json
+
+# Editor and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
